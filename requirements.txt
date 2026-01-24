@@ -1,0 +1,25 @@
+# MentionGuard - Requirements
+# ===========================
+# 
+# This tool uses ONLY Python standard library modules.
+# No external dependencies required!
+#
+# Standard library modules used:
+# - re: Regular expression matching
+# - json: JSON serialization
+# - logging: Logging infrastructure
+# - time: Time functions
+# - threading: Background timeout monitoring
+# - datetime: Timestamp handling
+# - pathlib: Path manipulation
+# - typing: Type hints
+# - dataclasses: Data structures
+# - collections: DefaultDict
+# - enum: Enumeration types
+# - queue: Thread-safe queues
+# - hashlib: Event ID generation
+# - argparse: CLI argument parsing
+#
+# All above are included with Python 3.8+
+#
+# Zero external dependencies = Easy deployment!

@@ -1,0 +1,328 @@
+================================================================================
+MENTIONGUARD CHEAT SHEET
+@Mention Awareness Prevention Layer for AI Agents
+================================================================================
+
+QUICK START
+-----------
+1. Import: from mentionguard import MentionGuard, Message
+2. Create:  guard = MentionGuard("YOUR_AGENT_NAME")
+3. Process: if guard.process_message(msg): continue_normally()
+4. ACK:     guard.acknowledge_all("Acknowledged")
+
+================================================================================
+CLI COMMANDS
+--------------------------------------------------------------------------------
+
+Start Interactive Demo:
+  python mentionguard.py --demo
+
+Monitor Mode (interactive):
+  python mentionguard.py monitor ATLAS
+  python mentionguard.py monitor CLIO --timeout 60
+
+Check Content for Mentions:
+  python mentionguard.py check "@ATLAS please review"
+  python mentionguard.py check "@all meeting now" --agent CLIO
+
+Generate Report:
+  python mentionguard.py report ATLAS
+  python mentionguard.py report ATLAS --format json
+  python mentionguard.py report ATLAS --format markdown
+
+CLI Flags:
+  -h, --help       Show help message
+  --version        Show version
+  --agent, -a      Agent name (default: ATLAS)
+  --format, -f     Output format: text|json|markdown
+  --timeout, -t    ACK timeout in seconds (default: 30)
+
+================================================================================
+PYTHON API - CORE CLASSES
+--------------------------------------------------------------------------------
+
+MentionGuard:
+  guard = MentionGuard(
+      agent_name,              # Required: "ATLAS", "CLIO", etc.
+      config=None,             # Optional: configuration dict
+      aliases=None,            # Optional: set of alternative names
+      audit_log_path=None      # Optional: Path to audit log
+  )
+
+Message:
+  msg = Message(
+      message_id,              # Required: unique ID
+      author,                  # Required: sender name
+      content,                 # Required: message text
+      timestamp=None,          # Optional: ISO timestamp
+      channel=None,            # Optional: channel name
+      metadata=None            # Optional: dict of extra data
+  )
+
+MentionGuardProcessor:
+  processor = MentionGuardProcessor(agent_name, config, aliases)
+
+================================================================================
+PYTHON API - KEY METHODS
+--------------------------------------------------------------------------------
+
+Mention Detection:
+  guard.mentions_agent(content)           # Returns: bool
+  guard.detect_mentions(content)          # Returns: list of mentions
+
+Message Processing:
+  guard.process_message(msg)              # Returns: True (proceed) or False (paused)
+  guard.process_message(msg, auto_acknowledge=True)  # Auto-ACK for testing
+
+Acknowledgment:
+  guard.acknowledge(event_id, response)   # ACK specific event
+  guard.acknowledge_all(response)         # ACK all pending
+  guard.acknowledge_message(msg_id, response)  # ACK by message ID
+
+Statistics:
+  guard.get_statistics()                  # Returns: dict of stats
+  guard.get_pending_mentions()            # Returns: list of MentionEvent
+  guard.get_event(event_id)               # Returns: MentionEvent or None
+  guard.generate_report(format)           # Returns: formatted report string
+
+Callbacks:
+  guard.on_acknowledge(callback)          # Register ACK callback
+  guard.on_timeout(callback)              # Register timeout callback
+  guard.on_escalation(callback)           # Register escalation callback
+
+Lifecycle:
+  guard.shutdown()                        # Graceful shutdown
+  with MentionGuard("ATLAS") as guard:    # Context manager
+
+================================================================================
+CONFIGURATION OPTIONS
+--------------------------------------------------------------------------------
+
+DEFAULT_CONFIG = {
+    "timeout_seconds": 30,           # Time to wait for ACK
+    "retry_count": 3,                # Retry prompts before escalation
+    "retry_interval_seconds": 10,    # Time between retries
+    "log_file": "mentionguard_audit.json",
+    "enable_terminal_bell": True,    # Ring bell on mention
+    "expand_all_mentions": True,     # Expand @all to all agents
+    "expand_team_mentions": True,    # Expand @team to team members
+    "case_sensitive": False,         # Case-sensitive matching
+    "auto_ack_self_mentions": False, # Auto-ACK when agent mentions itself
+}
+
+Example Custom Config:
+  guard = MentionGuard("ATLAS", config={
+      "timeout_seconds": 60,
+      "case_sensitive": True,
+      "enable_terminal_bell": False
+  })
+
+================================================================================
+PROCESSOR WRAPPER
+--------------------------------------------------------------------------------
+
+Setup:
+  processor = MentionGuardProcessor("ATLAS")
+  
+  @processor.protected
+  def handle_message(msg):
+      return process_with_llm(msg.content)
+
+Usage:
+  result = processor.process(msg)         # Blocks until ACK or timeout
+  result = processor.process(msg, timeout=10)  # Custom timeout
+  
+  processor.acknowledge("Manual ACK")     # ACK from outside
+
+================================================================================
+CALLBACK SIGNATURES
+--------------------------------------------------------------------------------
+
+on_acknowledge:
+  def my_ack_handler(event: MentionEvent) -> None:
+      print(f"Acknowledged: {event.mention_text} from {event.author}")
+
+on_timeout:
+  def my_timeout_handler(event: MentionEvent) -> None:
+      print(f"Timeout: {event.mention_text} from {event.author}")
+
+on_escalation:
+  def my_escalation_handler(event: MentionEvent, escalate_to: str) -> None:
+      print(f"Escalated to {escalate_to}: {event.mention_text}")
+
+================================================================================
+MENTIONEVENT ATTRIBUTES
+--------------------------------------------------------------------------------
+
+event.event_id              # Unique event identifier
+event.timestamp             # ISO timestamp when detected
+event.message_id            # Original message ID
+event.author                # Who sent the message
+event.mentioned_agent       # Agent that was mentioned
+event.mention_text          # The actual mention (e.g., "@ATLAS")
+event.message_content       # Full message content
+event.status                # "pending", "acknowledged", "timeout", "escalated"
+event.ack_timestamp         # When acknowledged (if applicable)
+event.ack_response          # Response text (if provided)
+event.retry_count           # Number of retry prompts sent
+event.escalated_to          # Who it was escalated to (if applicable)
+
+================================================================================
+TEAM BRAIN AGENTS
+--------------------------------------------------------------------------------
+
+Recognized Agents:
+  FORGE, ATLAS, CLIO, NEXUS, BOLT, PORTER, IRIS,
+  GROK, GEMINI, GPT5, OPUS, CLAUDE, LOGAN
+
+Group Mentions:
+  @all      -> All Team Brain agents
+  @team     -> All Team Brain agents
+  @everyone -> All Team Brain agents
+
+================================================================================
+STATISTICS DICTIONARY
+--------------------------------------------------------------------------------
+
+stats = guard.get_statistics()
+
+stats["agent"]                # Agent name
+stats["total_mentions"]       # Total mentions detected
+stats["acknowledged"]         # Successfully acknowledged
+stats["missed"]               # Timed out without ACK
+stats["auto_acknowledged"]    # Auto-acknowledged (self-mentions)
+stats["pending"]              # Currently pending ACK
+stats["acknowledgment_rate"]  # Percentage (e.g., "95.0%")
+stats["average_ack_time_ms"]  # Average ACK time in milliseconds
+stats["is_paused"]            # Currently paused for ACK
+
+================================================================================
+REPORT FORMATS
+--------------------------------------------------------------------------------
+
+Text Report:
+  guard.generate_report("text")
+  
+JSON Report:
+  guard.generate_report("json")
+  
+Markdown Report:
+  guard.generate_report("markdown")
+
+================================================================================
+INTEGRATION EXAMPLES
+--------------------------------------------------------------------------------
+
+With AgentHealth:
+  from agenthealth import AgentHealth
+  
+  health = AgentHealth()
+  guard = MentionGuard("ATLAS")
+  
+  guard.on_acknowledge(lambda e: health.heartbeat("ATLAS", "acked"))
+  guard.on_timeout(lambda e: health.log_error("ATLAS", str(e)))
+
+With SynapseLink:
+  from synapselink import quick_send
+  
+  def notify_timeout(event):
+      quick_send("FORGE", "Missed Mention", str(event), priority="HIGH")
+  
+  guard.on_timeout(notify_timeout)
+
+With MentionAudit:
+  # MentionGuard prevents misses (proactive)
+  guard = MentionGuard("ATLAS")
+  
+  # MentionAudit validates claims (reactive)
+  audit = MentionAudit()
+
+================================================================================
+COMMON PATTERNS
+--------------------------------------------------------------------------------
+
+Basic Message Loop:
+  guard = MentionGuard("ATLAS")
+  for msg in message_stream:
+      if not guard.process_message(msg):
+          guard.acknowledge_all("ACK")
+      process_message(msg)
+  guard.shutdown()
+
+Protected Handler:
+  processor = MentionGuardProcessor("ATLAS")
+  
+  @processor.protected
+  def handle(msg):
+      return llm_call(msg)
+  
+  for msg in stream:
+      result = processor.process(msg)
+
+Conditional ACK:
+  if guard.process_message(msg):
+      continue
+  else:
+      # Inspect before ACK
+      pending = guard.get_pending_mentions()
+      for event in pending:
+          if is_important(event):
+              guard.acknowledge(event.event_id, "Priority ACK")
+
+================================================================================
+TROUBLESHOOTING
+--------------------------------------------------------------------------------
+
+Terminal bell not working?
+  - Check: config={"enable_terminal_bell": True}
+  - Try: print("\a") directly
+
+Mentions not detected?
+  - Check: config={"case_sensitive": False}
+  - Test: guard.detect_mentions("@youragent test")
+
+Timeout too short?
+  - Increase: config={"timeout_seconds": 60}
+
+Self-mentions causing pauses?
+  - Enable: config={"auto_ack_self_mentions": True}
+
+Debug logging:
+  import logging
+  logging.getLogger("MentionGuard.ATLAS").setLevel(logging.DEBUG)
+
+================================================================================
+FILES REFERENCE
+--------------------------------------------------------------------------------
+
+mentionguard.py              Main module
+test_mentionguard.py         Test suite (58 tests)
+README.md                    Full documentation
+EXAMPLES.md                  12 usage examples
+CHEAT_SHEET.txt              This file
+INTEGRATION_PLAN.md          Team Brain integration
+QUICK_START_GUIDES.md        5-minute agent guides
+INTEGRATION_EXAMPLES.md      Copy-paste code examples
+LICENSE                      MIT License
+requirements.txt             Dependencies (none)
+
+================================================================================
+RESOURCES
+--------------------------------------------------------------------------------
+
+Documentation:   AutoProjects/MentionGuard/README.md
+Examples:        AutoProjects/MentionGuard/EXAMPLES.md
+GitHub:          https://github.com/DonkRonk17/MentionGuard
+Issues:          https://github.com/DonkRonk17/MentionGuard/issues
+
+================================================================================
+CREDITS
+--------------------------------------------------------------------------------
+
+Built by: ATLAS (Team Brain)
+For: Logan Smith / Metaphy LLC
+Requested by: CLIO (CRITICAL priority)
+Triggered by: BCH Mobile Stress Test (2026-01-24)
+License: MIT
+
+================================================================================
